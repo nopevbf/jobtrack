@@ -3,6 +3,8 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import type { Database } from '../types/database.types';
 import { calculateJobSearchMomentum, type MomentumResult } from '../lib/momentum';
+import { getTodayLocalIsoDate } from '../lib/utils';
+import { isTerminalFollowUpStatus, normalizeIsoDateOnly } from '../lib/applications';
 
 type JobApplicationRow = Database['public']['Tables']['job_applications']['Row'];
 type RecruitmentEventRow = Database['public']['Tables']['recruitment_events']['Row'];
@@ -50,7 +52,7 @@ export function useDashboardStats() {
       if (appsError) throw appsError;
 
       const allApps = apps || [];
-      const todayStr = new Date().toISOString().split('T')[0];
+      const todayStr = getTodayLocalIsoDate();
 
       const totalApplications = allApps.length;
 
@@ -70,9 +72,10 @@ export function useDashboardStats() {
 
       const rejectedCount = allApps.filter((a) => a.status === 'Rejected').length;
 
-      const followUpsDueCount = allApps.filter(
-        (a) => a.follow_up_date && a.follow_up_date <= todayStr && !['Accepted', 'Rejected', 'Withdrawn'].includes(a.status)
-      ).length;
+      const followUpsDueCount = allApps.filter((a) => {
+        const normalizedFollowUp = normalizeIsoDateOnly(a.follow_up_date);
+        return Boolean(normalizedFollowUp) && normalizedFollowUp <= todayStr && !isTerminalFollowUpStatus(a.status);
+      }).length;
 
       const recentApplications = allApps.slice(0, 5);
 

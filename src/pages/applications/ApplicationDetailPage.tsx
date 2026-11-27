@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { useApplication, useUpdateApplicationStatus, useDeleteApplication } from '../../hooks/useApplications';
+import {
+  useApplication,
+  useUpdateApplication,
+  useUpdateApplicationStatus,
+  useDeleteApplication,
+} from '../../hooks/useApplications';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -31,6 +36,8 @@ import {
 } from 'lucide-react';
 import { formatCurrency, formatDate, formatFileSize, cn } from '../../lib/utils';
 import { isImageAttachment } from '../../lib/attachments';
+import { isTerminalFollowUpStatus, sortNotesLatestFirst } from '../../lib/applications';
+import { FollowUpScheduleEditor } from '../../components/applications/FollowUpScheduleEditor';
 import {
   ImagePreviewModal,
   type PreviewImageTarget,
@@ -45,10 +52,14 @@ export const ApplicationDetailPage: React.FC = () => {
 
   const { data: rawApp, isLoading, refetch } = useApplication(id);
   const app = rawApp as any;
+  const updateApplicationMutation = useUpdateApplication();
   const updateStatusMutation = useUpdateApplicationStatus();
   const deleteMutation = useDeleteApplication();
 
   const [activeTab, setActiveTab] = useState<'overview' | 'timeline' | 'notes' | 'attachments'>('overview');
+
+  // Atur ulang jadwal follow-up
+  const [isEditingFollowUp, setIsEditingFollowUp] = useState(false);
 
   // Catatan baru
   const [newNoteContent, setNewNoteContent] = useState('');
@@ -115,12 +126,22 @@ export const ApplicationDetailPage: React.FC = () => {
       });
       if (error) throw error;
       setNewNoteContent('');
-      refetch();
+      await refetch();
     } catch (err: any) {
       alert(`Gagal menambahkan catatan: ${err.message}`);
     } finally {
       setIsSubmittingNote(false);
     }
+  };
+
+  const handleSaveFollowUpDate = async (nextDate: string | null) => {
+    if (!id) return;
+    await updateApplicationMutation.mutateAsync({
+      id,
+      values: { follow_up_date: nextDate },
+    });
+    await refetch();
+    setIsEditingFollowUp(false);
   };
 
   const handleSaveNotes = async () => {
@@ -387,9 +408,31 @@ export const ApplicationDetailPage: React.FC = () => {
                 <span className="text-muted-foreground">Prioritas:</span>
                 <span className="font-semibold text-foreground">{app.priority}</span>
               </div>
-              <div className="flex justify-between py-1.5 border-b border-border/60">
-                <span className="text-muted-foreground">Jadwal Follow-up:</span>
-                <span className="font-semibold text-foreground">{formatDate(app.follow_up_date)}</span>
+              <div className="py-1.5 border-b border-border/60 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">Jadwal Follow-up:</span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-foreground">{formatDate(app.follow_up_date)}</span>
+                    {!isEditingFollowUp && (
+                      <button
+                        type="button"
+                        onClick={() => setIsEditingFollowUp(true)}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-semibold text-brand-600 hover:bg-brand-500/10 transition"
+                      >
+                        <Pencil className="h-3 w-3" />
+                        <span>{app.follow_up_date ? 'Atur Ulang' : 'Atur Jadwal'}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {isEditingFollowUp && (
+                  <FollowUpScheduleEditor
+                    currentDate={app.follow_up_date}
+                    isTerminalStatus={isTerminalFollowUpStatus(app.status)}
+                    onSave={handleSaveFollowUpDate}
+                    onCancel={() => setIsEditingFollowUp(false)}
+                  />
+                )}
               </div>
               <div className="flex justify-between py-1.5">
                 <span className="text-muted-foreground">Versi Resume Digunakan:</span>
@@ -580,7 +623,7 @@ export const ApplicationDetailPage: React.FC = () => {
           {/* List Notes */}
           <div className="space-y-3 divide-y divide-border/60">
             {app.application_notes && app.application_notes.length > 0 ? (
-              app.application_notes.map((note: any) => (
+              sortNotesLatestFirst<any>(app.application_notes).map((note) => (
                 <div key={note.id} className="pt-3 first:pt-0">
                   <p className="text-xs text-foreground whitespace-pre-wrap">{note.content}</p>
                   <span className="text-[10px] text-muted-foreground block mt-1">

@@ -10,6 +10,7 @@ import {
 interface DateInputProps {
   value?: string | null; // ISO YYYY-MM-DD
   onChange: (isoValue: string) => void;
+  min?: string; // ISO YYYY-MM-DD
   placeholder?: string;
   label?: string;
   required?: boolean;
@@ -22,6 +23,7 @@ interface DateInputProps {
 export const DateInput: React.FC<DateInputProps> = ({
   value,
   onChange,
+  min,
   placeholder = 'DD/MM/YYYY',
   label,
   required = false,
@@ -162,6 +164,7 @@ export const DateInput: React.FC<DateInputProps> = ({
         <input
           ref={hiddenPickerRef}
           type="date"
+          min={min}
           value={value || ''}
           onChange={handleNativePickerChange}
           tabIndex={-1}

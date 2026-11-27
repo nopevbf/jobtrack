@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import type { Database, ApplicationStatus, PriorityLevel } from '../types/database.types';
 import type { JobApplicationFormValues } from '../lib/validation';
-import { sortApplicationsLatestFirst } from '../lib/applications';
+import { sortApplicationsLatestFirst, sortNotesLatestFirst } from '../lib/applications';
 import { useAuth } from '../context/AuthContext';
 
 type JobApplicationRow = Database['public']['Tables']['job_applications']['Row'];
@@ -77,10 +77,16 @@ export function useApplication(id: string | undefined) {
           recruitment_events(*)
         `)
         .eq('id', id)
+        .order('created_at', { referencedTable: 'application_notes', ascending: false })
+        .order('id', { referencedTable: 'application_notes', ascending: false })
         .single();
 
       if (error) throw error;
-      return data;
+      if (!data) return data;
+      return {
+        ...data,
+        application_notes: sortNotesLatestFirst(data.application_notes || []),
+      };
     },
     enabled: !!id && !!user,
   });
