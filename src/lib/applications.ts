@@ -86,3 +86,34 @@ export function buildApplicationsCsvContent(
 
   return [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
 }
+
+function normalizeApplicationDate(dateStr: string | null | undefined): string {
+  if (!dateStr) return '';
+  return String(dateStr).trim().slice(0, 10);
+}
+
+function parseTimestamp(ts: string | null | undefined): number {
+  if (!ts) return 0;
+  const parsed = Date.parse(ts);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+/**
+ * Mengurutkan lamaran dengan urutan terbaru paling atas:
+ * application_date DESC -> created_at DESC -> id DESC.
+ */
+export function sortApplicationsLatestFirst(
+  applications: JobApplicationRow[]
+): JobApplicationRow[] {
+  return [...applications].sort((a, b) => {
+    const dateCompare = normalizeApplicationDate(b.application_date).localeCompare(
+      normalizeApplicationDate(a.application_date)
+    );
+    if (dateCompare !== 0) return dateCompare;
+
+    const createdCompare = parseTimestamp(b.created_at) - parseTimestamp(a.created_at);
+    if (createdCompare !== 0) return createdCompare;
+
+    return (b.id || '').localeCompare(a.id || '');
+  });
+}

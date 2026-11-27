@@ -3,6 +3,7 @@ import {
   formatCurrency,
   formatDate,
   formatFileSize,
+  getTodayLocalIsoDate,
   isoToDisplayDate,
   displayToIsoDate,
   isValidDisplayDate,
@@ -75,6 +76,18 @@ describe('Utility Functions TDD', () => {
     it('menggabungkan class dan menyelesaikan konflik tailwind', () => {
       const result = cn('px-2 py-1', 'bg-red-500', 'px-4');
       expect(result).toBe('py-1 bg-red-500 px-4');
+    });
+  });
+
+  describe('getTodayLocalIsoDate', () => {
+    it('menggunakan tanggal kalender lokal (tidak bergeser ke kemarin pada dini hari)', () => {
+      const earlyMorningLocal = new Date(2026, 10, 27, 0, 30, 0); // 27 Nov 2026 00:30 lokal
+      expect(getTodayLocalIsoDate(earlyMorningLocal)).toBe('2026-11-27');
+    });
+
+    it('memformat bulan dan tanggal 1 digit dengan zero-padding YYYY-MM-DD', () => {
+      const janFifth = new Date(2026, 0, 5, 23, 59, 59); // 5 Jan 2026
+      expect(getTodayLocalIsoDate(janFifth)).toBe('2026-01-05');
     });
   });
 });

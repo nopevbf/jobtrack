@@ -5,6 +5,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useApplications } from '../../hooks/useApplications';
 import {
   FileText,
+  Image as ImageIcon,
+  Eye,
   Upload,
   Download,
   Trash2,
@@ -13,7 +15,12 @@ import {
   AlertCircle,
   FileCheck,
 } from 'lucide-react';
-import { formatDate } from '../../lib/utils';
+import { formatDate, formatFileSize } from '../../lib/utils';
+import { isImageAttachment } from '../../lib/attachments';
+import {
+  ImagePreviewModal,
+  type PreviewImageTarget,
+} from '../../components/common/ImagePreviewModal';
 import type { Database } from '../../types/database.types';
 
 type AttachmentRow = Database['public']['Tables']['application_attachments']['Row'];
@@ -25,6 +32,7 @@ export const DocumentsPage: React.FC = () => {
 
   const [selectedAppId, setSelectedAppId] = useState('');
   const [isUploading, setIsUploading] = useState(false);
+  const [previewImage, setPreviewImage] = useState<PreviewImageTarget | null>(null);
 
   // Ambil seluruh lampiran milik user
   const { data: attachments, isLoading } = useQuery({
@@ -175,7 +183,7 @@ export const DocumentsPage: React.FC = () => {
             <input
               type="file"
               onChange={handleFileUpload}
-              accept=".pdf,.doc,.docx,.jpg,.png"
+              accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
               className="hidden"
               disabled={isUploading}
             />
@@ -191,42 +199,86 @@ export const DocumentsPage: React.FC = () => {
           <p className="text-xs text-muted-foreground text-center py-10">Memuat berkas...</p>
         ) : allFiles.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {allFiles.map((doc) => (
-              <div
-                key={doc.id}
-                className="flex items-center justify-between p-3.5 rounded-xl border border-border/80 bg-background/50 hover:border-brand-500/50 hover:shadow-sm transition"
-              >
-                <div className="flex items-center gap-3 overflow-hidden">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-500/10 text-brand-600">
-                    <FileText className="h-5 w-5" />
-                  </div>
-                  <div className="flex flex-col min-w-0">
-                    <span className="text-xs font-bold text-foreground truncate">{doc.file_name}</span>
-                    <span className="text-[11px] text-muted-foreground truncate">
-                      {doc.job_applications?.company_name || 'Umum'} • {(doc.file_size / (1024 * 1024)).toFixed(2)} MB
-                    </span>
-                    <span className="text-[10px] text-muted-foreground">{formatDate(doc.created_at)}</span>
-                  </div>
-                </div>
+            {allFiles.map((doc) => {
+              const isImage = isImageAttachment(doc.file_name, doc.file_type);
+              const openImagePreview = () =>
+                setPreviewImage({
+                  fileName: doc.file_name,
+                  fileSize: doc.file_size,
+                  storagePath: doc.storage_path,
+                });
 
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => handleDownload(doc.storage_path)}
-                    className="p-1.5 rounded-lg text-muted-foreground hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/40"
-                    title="Download File"
-                  >
-                    <Download className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => handleDelete(doc.id, doc.storage_path)}
-                    className="p-1.5 rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                    title="Hapus File"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+              return (
+                <div
+                  key={doc.id}
+                  className="flex items-center justify-between p-3.5 rounded-xl border border-border/80 bg-background/50 hover:border-brand-500/50 hover:shadow-sm transition"
+                >
+                  {isImage ? (
+                    <button
+                      type="button"
+                      onClick={openImagePreview}
+                      title="Klik untuk pratinjau gambar"
+                      className="flex items-center gap-3 overflow-hidden flex-1 min-w-0 text-left group mr-2"
+                    >
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600">
+                        <ImageIcon className="h-5 w-5" />
+                      </div>
+                      <div className="flex flex-col min-w-0">
+                        <span className="text-xs font-bold text-foreground truncate group-hover:text-brand-600 transition">
+                          {doc.file_name}
+                        </span>
+                        <span className="text-[11px] text-muted-foreground truncate">
+                          {doc.job_applications?.company_name || 'Umum'} • {formatFileSize(doc.file_size)}
+                        </span>
+                        <span className="text-[10px] text-muted-foreground">{formatDate(doc.created_at)}</span>
+                      </div>
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-3 overflow-hidden flex-1 min-w-0 mr-2">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-500/10 text-brand-600">
+                        <FileText className="h-5 w-5" />
+                      </div>
+                      <div className="flex flex-col min-w-0">
+                        <span className="text-xs font-bold text-foreground truncate">{doc.file_name}</span>
+                        <span className="text-[11px] text-muted-foreground truncate">
+                          {doc.job_applications?.company_name || 'Umum'} • {formatFileSize(doc.file_size)}
+                        </span>
+                        <span className="text-[10px] text-muted-foreground">{formatDate(doc.created_at)}</span>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    {isImage && (
+                      <button
+                        type="button"
+                        onClick={openImagePreview}
+                        className="p-1.5 rounded-lg text-muted-foreground hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/40"
+                        title="Pratinjau Gambar"
+                      >
+                        <Eye className="h-4 w-4" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleDownload(doc.storage_path)}
+                      className="p-1.5 rounded-lg text-muted-foreground hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/40"
+                      title="Download File"
+                    >
+                      <Download className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(doc.id, doc.storage_path)}
+                      className="p-1.5 rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      title="Hapus File"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="py-12 text-center text-xs text-muted-foreground border border-dashed border-border rounded-xl">
@@ -234,6 +286,8 @@ export const DocumentsPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      <ImagePreviewModal target={previewImage} onClose={() => setPreviewImage(null)} />
     </div>
   );
 };

@@ -4,6 +4,7 @@ import {
   buildApplicationsCsvContent,
   filterApplicationsByEmploymentType,
   matchesApplicationSearch,
+  sortApplicationsLatestFirst,
 } from '../lib/applications';
 import type { Database } from '../types/database.types';
 
@@ -141,6 +142,59 @@ describe('Job Applications Column & Filter (TDD & ISTQB)', () => {
       // Baris keempat (app-3: null -> string kosong di CSV)
       const row3 = lines[3];
       expect(row3).toContain('"Backend Developer",,Saved');
+    });
+  });
+
+  describe('ISTQB Regression & BVA: sortApplicationsLatestFirst', () => {
+    it('SORT-REG-001: Pada application_date yang sama, urutan terbaru (created_at DESC) selalu paling atas', () => {
+      const sameDayApps = [
+        { id: 'app-pagi', application_date: '2026-11-27', created_at: '2026-11-27T08:00:00Z' },
+        { id: 'app-siang', application_date: '2026-11-27', created_at: '2026-11-27T14:15:00Z' },
+        { id: 'app-menjelang-siang', application_date: '2026-11-27', created_at: '2026-11-27T09:30:00Z' },
+      ] as JobApplicationRow[];
+
+      const sorted = sortApplicationsLatestFirst(sameDayApps);
+      expect(sorted.map((a) => a.id)).toEqual(['app-siang', 'app-menjelang-siang', 'app-pagi']);
+    });
+
+    it('SORT-EP-001: Lamaran backdated tetap berada di bawah lamaran dengan application_date lebih baru meski created_at lebih baru', () => {
+      const mixedApps = [
+        { id: 'app-backdated', application_date: '2026-11-20', created_at: '2026-11-27T15:00:00Z' },
+        { id: 'app-today', application_date: '2026-11-27', created_at: '2026-11-27T08:00:00Z' },
+      ] as JobApplicationRow[];
+
+      const sorted = sortApplicationsLatestFirst(mixedApps);
+      expect(sorted.map((a) => a.id)).toEqual(['app-today', 'app-backdated']);
+    });
+
+    it('SORT-BVA-001: Menormalisasi application_date format ISO timestamp vs YYYY-MM-DD pada hari yang sama', () => {
+      const apps = [
+        { id: 'app-iso', application_date: '2026-11-27T00:00:00Z', created_at: '2026-11-27T08:00:00Z' },
+        { id: 'app-date', application_date: '2026-11-27', created_at: '2026-11-27T10:00:00Z' },
+      ] as JobApplicationRow[];
+
+      const sorted = sortApplicationsLatestFirst(apps);
+      expect(sorted.map((a) => a.id)).toEqual(['app-date', 'app-iso']);
+    });
+
+    it('SORT-BVA-002: Menangani array kosong, 1 elemen, tie-breaker id DESC, tanggal kosong di bawah, dan immutability', () => {
+      expect(sortApplicationsLatestFirst([])).toEqual([]);
+
+      const single = [{ id: 'app-1', application_date: '2026-11-27', created_at: '2026-11-27T08:00:00Z' }] as JobApplicationRow[];
+      const singleSorted = sortApplicationsLatestFirst(single);
+      expect(singleSorted).toEqual(single);
+      expect(singleSorted).not.toBe(single);
+
+      const tiedAndEmpty = [
+        { id: 'app-a', application_date: '2026-11-27', created_at: '2026-11-27T08:00:00Z' },
+        { id: 'app-empty', application_date: '', created_at: '2026-11-27T20:00:00Z' },
+        { id: 'app-b', application_date: '2026-11-27', created_at: '2026-11-27T08:00:00Z' },
+      ] as JobApplicationRow[];
+
+      const sorted = sortApplicationsLatestFirst(tiedAndEmpty);
+      expect(sorted.map((a) => a.id)).toEqual(['app-b', 'app-a', 'app-empty']);
+      // Input asli tidak ikut termutasi
+      expect(tiedAndEmpty.map((a) => a.id)).toEqual(['app-a', 'app-empty', 'app-b']);
     });
   });
 });

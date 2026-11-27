@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import type { Database, ApplicationStatus, PriorityLevel } from '../types/database.types';
 import type { JobApplicationFormValues } from '../lib/validation';
+import { sortApplicationsLatestFirst } from '../lib/applications';
 import { useAuth } from '../context/AuthContext';
 
 type JobApplicationRow = Database['public']['Tables']['job_applications']['Row'];
@@ -25,7 +26,9 @@ export function useApplications(filters?: ApplicationFilters) {
       let query = supabase
         .from('job_applications')
         .select('*')
-        .order('application_date', { ascending: false });
+        .order('application_date', { ascending: false })
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false });
 
       if (filters?.status && filters.status !== 'all') {
         query = query.eq('status', filters.status as ApplicationStatus);
@@ -50,7 +53,7 @@ export function useApplications(filters?: ApplicationFilters) {
 
       const { data, error } = await query;
       if (error) throw error;
-      return data as JobApplicationRow[];
+      return sortApplicationsLatestFirst((data || []) as JobApplicationRow[]);
     },
     enabled: !!user,
   });

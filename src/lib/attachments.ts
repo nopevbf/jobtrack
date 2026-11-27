@@ -2,6 +2,32 @@ export const MAX_ATTACHMENT_COUNT = 5;
 export const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 export const ALLOWED_EXTENSIONS = ['.pdf', '.doc', '.docx', '.jpg', '.jpeg', '.png'] as const;
+export const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif'] as const;
+export const KNOWN_NON_IMAGE_EXTENSIONS = ['.pdf', '.doc', '.docx'] as const;
+export const SAFE_IMAGE_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+] as const;
+
+export function isImageAttachment(
+  fileName: string | null | undefined,
+  fileType?: string | null
+): boolean {
+  const ext = fileName ? getFileExtension(fileName.trim()) : '';
+
+  if (KNOWN_NON_IMAGE_EXTENSIONS.includes(ext as any)) {
+    return false;
+  }
+
+  if (IMAGE_EXTENSIONS.includes(ext as any)) {
+    return true;
+  }
+
+  const normalizedMime = fileType?.toLowerCase().split(';')[0].trim() || '';
+  return SAFE_IMAGE_MIME_TYPES.includes(normalizedMime as any);
+}
 
 export interface AttachmentItem {
   id: string;

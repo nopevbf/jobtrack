@@ -20,6 +20,8 @@ import {
   Trash2,
   Upload,
   FileText,
+  Image as ImageIcon,
+  Eye,
   Download,
   CheckCircle2,
   AlertCircle,
@@ -27,7 +29,12 @@ import {
   Pencil,
   Check,
 } from 'lucide-react';
-import { formatCurrency, formatDate, cn } from '../../lib/utils';
+import { formatCurrency, formatDate, formatFileSize, cn } from '../../lib/utils';
+import { isImageAttachment } from '../../lib/attachments';
+import {
+  ImagePreviewModal,
+  type PreviewImageTarget,
+} from '../../components/common/ImagePreviewModal';
 import type { ApplicationStatus } from '../../types/database.types';
 
 export const ApplicationDetailPage: React.FC = () => {
@@ -54,6 +61,7 @@ export const ApplicationDetailPage: React.FC = () => {
 
   // Upload attachment state
   const [isUploading, setIsUploading] = useState(false);
+  const [previewImage, setPreviewImage] = useState<PreviewImageTarget | null>(null);
 
   if (isLoading) {
     return (
@@ -600,7 +608,7 @@ export const ApplicationDetailPage: React.FC = () => {
               <input
                 type="file"
                 onChange={handleFileUpload}
-                accept=".pdf,.doc,.docx,.jpg,.png"
+                accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
                 className="hidden"
                 disabled={isUploading}
               />
@@ -613,38 +621,81 @@ export const ApplicationDetailPage: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {app.application_attachments && app.application_attachments.length > 0 ? (
-              app.application_attachments.map((file: any) => (
-                <div
-                  key={file.id}
-                  className="flex items-center justify-between p-3 rounded-xl border border-border/80 bg-muted/20 hover:bg-muted/40 transition"
-                >
-                  <div className="flex items-center gap-2.5 overflow-hidden">
-                    <FileText className="h-5 w-5 text-brand-600 shrink-0" />
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-xs font-semibold text-foreground truncate">{file.file_name}</span>
-                      <span className="text-[10px] text-muted-foreground">
-                        {(file.file_size / (1024 * 1024)).toFixed(2)} MB • {formatDate(file.created_at)}
-                      </span>
+              app.application_attachments.map((file: any) => {
+                const isImage = isImageAttachment(file.file_name, file.file_type);
+                const openImagePreview = () =>
+                  setPreviewImage({
+                    fileName: file.file_name,
+                    fileSize: file.file_size,
+                    storagePath: file.storage_path,
+                  });
+
+                return (
+                  <div
+                    key={file.id}
+                    className="flex items-center justify-between p-3 rounded-xl border border-border/80 bg-muted/20 hover:bg-muted/40 transition"
+                  >
+                    {isImage ? (
+                      <button
+                        type="button"
+                        onClick={openImagePreview}
+                        title="Klik untuk pratinjau gambar"
+                        className="flex items-center gap-2.5 overflow-hidden flex-1 min-w-0 text-left group"
+                      >
+                        <ImageIcon className="h-5 w-5 text-emerald-500 shrink-0" />
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-xs font-semibold text-foreground truncate group-hover:text-brand-600 transition">
+                            {file.file_name}
+                          </span>
+                          <span className="text-[10px] text-muted-foreground">
+                            {formatFileSize(file.file_size)} • {formatDate(file.created_at)}
+                          </span>
+                        </div>
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-2.5 overflow-hidden flex-1 min-w-0">
+                        <FileText className="h-5 w-5 text-brand-600 shrink-0" />
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-xs font-semibold text-foreground truncate">
+                            {file.file_name}
+                          </span>
+                          <span className="text-[10px] text-muted-foreground">
+                            {formatFileSize(file.file_size)} • {formatDate(file.created_at)}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-1 shrink-0">
+                      {isImage && (
+                        <button
+                          type="button"
+                          onClick={openImagePreview}
+                          className="p-1.5 rounded-lg text-muted-foreground hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/40"
+                          title="Pratinjau Gambar"
+                        >
+                          <Eye className="h-4 w-4" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadAttachment(file.storage_path)}
+                        className="p-1.5 rounded-lg text-muted-foreground hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/40"
+                        title="Unduh Berkas"
+                      >
+                        <Download className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteAttachment(file.id, file.storage_path)}
+                        className="p-1.5 rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        title="Hapus Berkas"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      onClick={() => handleDownloadAttachment(file.storage_path)}
-                      className="p-1.5 rounded-lg text-muted-foreground hover:bg-brand-50 hover:text-brand-600"
-                      title="Unduh / Pratinjau Berkas"
-                    >
-                      <Download className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => handleDeleteAttachment(file.id, file.storage_path)}
-                      className="p-1.5 rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                      title="Hapus Berkas"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              ))
+                );
+              })
             ) : (
               <div className="col-span-2 py-8 text-center text-xs text-muted-foreground border border-dashed border-border rounded-xl">
                 Belum ada berkas terlampir untuk lamaran ini.
@@ -653,6 +704,8 @@ export const ApplicationDetailPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ImagePreviewModal target={previewImage} onClose={() => setPreviewImage(null)} />
     </div>
   );
 };

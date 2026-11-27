@@ -342,6 +342,7 @@ export const ApplicationsPage: React.FC = () => {
         <ApplicationFormModal
           isOpen={isAddModalOpen}
           onClose={() => setIsAddModalOpen(false)}
+          onCreated={() => setCurrentPage(1)}
         />
       )}
     </div>

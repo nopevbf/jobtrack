@@ -4,6 +4,7 @@ import {
   mergeAttachmentsPool,
   resolvePrimaryResume,
   generateSequentialAttachmentName,
+  isImageAttachment,
   MAX_ATTACHMENT_COUNT,
   MAX_FILE_SIZE_BYTES,
   type AttachmentItem,
@@ -185,6 +186,45 @@ describe('Attachment Validation & Management (TDD & ISTQB)', () => {
 
       const result = generateSequentialAttachmentName(items, 'png', fixedDate);
       expect(result).toBe('dt_20261113_0001.png');
+    });
+  });
+
+  describe('ISTQB EP, BVA & Security: isImageAttachment', () => {
+    it('IMG-EP-001: Mengembalikan true untuk ekstensi gambar yang diizinkan (case-insensitive)', () => {
+      expect(isImageAttachment('foto.jpg')).toBe(true);
+      expect(isImageAttachment('foto.jpeg')).toBe(true);
+      expect(isImageAttachment('screenshot.png')).toBe(true);
+      expect(isImageAttachment('banner.webp')).toBe(true);
+      expect(isImageAttachment('anim.gif')).toBe(true);
+      expect(isImageAttachment('SCREENSHOT.PNG')).toBe(true);
+      expect(isImageAttachment('CAMERA.JPG')).toBe(true);
+    });
+
+    it('IMG-EP-002: Mengembalikan false untuk dokumen non-gambar dan berkas lain termasuk ekstensi ganda', () => {
+      expect(isImageAttachment('cv.pdf')).toBe(false);
+      expect(isImageAttachment('surat.doc')).toBe(false);
+      expect(isImageAttachment('lamaran.docx')).toBe(false);
+      expect(isImageAttachment('foto.png.pdf', 'image/png')).toBe(false);
+      expect(isImageAttachment('malware.exe')).toBe(false);
+      expect(isImageAttachment('arsip.zip')).toBe(false);
+    });
+
+    it('IMG-BVA-001: Mengenali gambar tanpa ekstensi atau nama bertitik berdasarkan MIME raster aman', () => {
+      expect(isImageAttachment('blob', 'image/png')).toBe(true);
+      expect(isImageAttachment('bukti_2026.11.27', 'image/jpeg')).toBe(true);
+      expect(isImageAttachment('portofolio.v2', 'image/png; charset=utf-8')).toBe(true);
+    });
+
+    it('IMG-SEC-001: Menolak SVG (file .svg atau MIME image/svg+xml) untuk mencegah risiko XSS', () => {
+      expect(isImageAttachment('vector.svg')).toBe(false);
+      expect(isImageAttachment('vector.svg', 'image/svg+xml')).toBe(false);
+      expect(isImageAttachment('blob', 'image/svg+xml')).toBe(false);
+    });
+
+    it('IMG-BVA-002: Mengembalikan false untuk input kosong/null/undefined tanpa fileType gambar', () => {
+      expect(isImageAttachment(null, null)).toBe(false);
+      expect(isImageAttachment(undefined, undefined)).toBe(false);
+      expect(isImageAttachment('', '')).toBe(false);
     });
   });
 });

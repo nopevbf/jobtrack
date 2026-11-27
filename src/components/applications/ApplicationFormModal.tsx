@@ -9,16 +9,19 @@ import { supabase } from '../../lib/supabase';
 import { AttachmentManager } from './AttachmentManager';
 import { DateInput } from '../common/DateInput';
 import { type AttachmentItem, resolvePrimaryResume } from '../../lib/attachments';
+import { getTodayLocalIsoDate } from '../../lib/utils';
 import { X, Loader2, Building2 } from 'lucide-react';
 
 interface ApplicationFormModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onCreated?: () => void;
 }
 
 export const ApplicationFormModal: React.FC<ApplicationFormModalProps> = ({
   isOpen,
   onClose,
+  onCreated,
 }) => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -49,7 +52,7 @@ export const ApplicationFormModal: React.FC<ApplicationFormModalProps> = ({
       employment_type: 'Full-time',
       work_arrangement: 'Remote',
       location: '',
-      application_date: new Date().toISOString().split('T')[0],
+      application_date: getTodayLocalIsoDate(),
       status: 'Applied',
       priority: 'Medium',
       currency: 'IDR',
@@ -170,6 +173,7 @@ export const ApplicationFormModal: React.FC<ApplicationFormModalProps> = ({
       reset();
       setSelectedAttachments([]);
       setPrimaryResumeId(null);
+      onCreated?.();
       onClose();
     } catch (err: any) {
       alert(`Gagal menyimpan lamaran: ${err.message}`);

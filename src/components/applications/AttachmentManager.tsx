@@ -9,6 +9,7 @@ import {
   File as FileIcon,
   X,
   ExternalLink,
+  Eye,
   Star,
   AlertCircle,
   FolderOpen,
@@ -21,8 +22,13 @@ import {
   mergeAttachmentsPool,
   getFileExtension,
   generateSequentialAttachmentName,
+  isImageAttachment,
 } from '../../lib/attachments';
 import { formatFileSize, formatDate, cn } from '../../lib/utils';
+import {
+  ImagePreviewModal,
+  type PreviewImageTarget,
+} from '../common/ImagePreviewModal';
 import type { Database } from '../../types/database.types';
 
 type LibraryAttachment = Database['public']['Tables']['application_attachments']['Row'] & {
@@ -52,6 +58,7 @@ export const AttachmentManager: React.FC<AttachmentManagerProps> = ({
   const [isDragging, setIsDragging] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [previewImage, setPreviewImage] = useState<PreviewImageTarget | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const activeObjectUrls = useRef<string[]>([]);
 
@@ -401,6 +408,7 @@ export const AttachmentManager: React.FC<AttachmentManagerProps> = ({
           ) : (
             libraryDocs.map((doc) => {
               const isSelected = selectedItems.some((item) => item.storagePath === doc.storage_path);
+              const isImage = isImageAttachment(doc.file_name, doc.file_type);
               return (
                 <div
                   key={doc.id}
@@ -412,7 +420,7 @@ export const AttachmentManager: React.FC<AttachmentManagerProps> = ({
                       : 'border-border/60 hover:bg-muted/50'
                   )}
                 >
-                  <div className="flex items-center gap-2.5 overflow-hidden">
+                  <div className="flex items-center gap-2.5 overflow-hidden flex-1 min-w-0">
                     <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border bg-background">
                       {isSelected ? (
                         <CheckCircle2 className="h-4 w-4 text-brand-600" />
@@ -433,6 +441,24 @@ export const AttachmentManager: React.FC<AttachmentManagerProps> = ({
                       </p>
                     </div>
                   </div>
+                  {isImage && (
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPreviewImage({
+                          fileName: doc.file_name,
+                          fileSize: doc.file_size,
+                          storagePath: doc.storage_path,
+                        });
+                      }}
+                      title="Pratinjau gambar"
+                      className="ml-2 shrink-0 rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
               );
             })
@@ -449,7 +475,15 @@ export const AttachmentManager: React.FC<AttachmentManagerProps> = ({
           <div className="space-y-1.5">
             {selectedItems.map((item) => {
               const isPrimary = item.id === primaryResumeId;
-              const previewable = canPreview(item.name);
+              const isImage = isImageAttachment(item.name, item.fileType);
+              const previewable = canPreview(item.name) || isImage;
+              const openImagePreview = () =>
+                setPreviewImage({
+                  fileName: item.name,
+                  fileSize: item.size,
+                  file: item.source === 'local' ? item.file : undefined,
+                  storagePath: item.source === 'library' ? item.storagePath : undefined,
+                });
 
               return (
                 <div
@@ -461,25 +495,55 @@ export const AttachmentManager: React.FC<AttachmentManagerProps> = ({
                       : 'border-border bg-card'
                   )}
                 >
-                  <div className="flex items-center gap-2 overflow-hidden flex-1 min-w-0 mr-2">
-                    {getIconForFile(item.name)}
-                    <div className="truncate">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-semibold text-foreground truncate">{item.name}</span>
-                        {isPrimary && (
-                          <span className="shrink-0 rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-600">
-                            CV Utama
+                  {isImage ? (
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={openImagePreview}
+                      title="Klik untuk pratinjau gambar"
+                      className="flex items-center gap-2 overflow-hidden flex-1 min-w-0 mr-2 text-left group"
+                    >
+                      {getIconForFile(item.name)}
+                      <div className="truncate">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-semibold text-foreground truncate group-hover:text-brand-600 transition">
+                            {item.name}
                           </span>
-                        )}
+                          {isPrimary && (
+                            <span className="shrink-0 rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-600">
+                              CV Utama
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[10px] text-muted-foreground">
+                          {formatFileSize(item.size)} •{' '}
+                          <span className="text-[10px] text-muted-foreground/90">
+                            {item.source === 'library' ? 'Pustaka Tersimpan' : 'Upload Baru'}
+                          </span>
+                        </p>
                       </div>
-                      <p className="text-[10px] text-muted-foreground">
-                        {formatFileSize(item.size)} •{' '}
-                        <span className="text-[10px] text-muted-foreground/90">
-                          {item.source === 'library' ? 'Pustaka Tersimpan' : 'Upload Baru'}
-                        </span>
-                      </p>
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-2 overflow-hidden flex-1 min-w-0 mr-2">
+                      {getIconForFile(item.name)}
+                      <div className="truncate">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-semibold text-foreground truncate">{item.name}</span>
+                          {isPrimary && (
+                            <span className="shrink-0 rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-600">
+                              CV Utama
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[10px] text-muted-foreground">
+                          {formatFileSize(item.size)} •{' '}
+                          <span className="text-[10px] text-muted-foreground/90">
+                            {item.source === 'library' ? 'Pustaka Tersimpan' : 'Upload Baru'}
+                          </span>
+                        </p>
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Actions */}
                   <div className="flex items-center gap-1 shrink-0">
@@ -507,11 +571,15 @@ export const AttachmentManager: React.FC<AttachmentManagerProps> = ({
                       <button
                         type="button"
                         disabled={disabled}
-                        onClick={() => handlePreviewItem(item)}
-                        title="Buka pratinjau di tab baru"
+                        onClick={() => (isImage ? openImagePreview() : handlePreviewItem(item))}
+                        title={isImage ? 'Pratinjau gambar' : 'Buka pratinjau di tab baru'}
                         className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
                       >
-                        <ExternalLink className="h-3.5 w-3.5" />
+                        {isImage ? (
+                          <Eye className="h-3.5 w-3.5" />
+                        ) : (
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        )}
                       </button>
                     )}
 
@@ -532,6 +600,8 @@ export const AttachmentManager: React.FC<AttachmentManagerProps> = ({
           </div>
         </div>
       )}
+
+      <ImagePreviewModal target={previewImage} onClose={() => setPreviewImage(null)} />
     </div>
   );
 };
